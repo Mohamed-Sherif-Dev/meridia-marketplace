@@ -1,26 +1,93 @@
 @import "tailwindcss";
 
+@theme {
+  /* Brand Colors */
+  --color-brand-navy: #101b2d;
+  --color-brand-ivory: #f4f0e8;
+  --color-brand-gold: #c6a978;
+  --color-brand-white: #ffffff;
+  --color-brand-ink: #263342;
+  --color-brand-muted: #788391;
+
+  /* Surfaces */
+  --color-surface-canvas: #f4f0e8;
+  --color-surface-card: #ffffff;
+  --color-surface-dark: #101b2d;
+  --color-surface-subtle: #eae4d8;
+
+  /* Borders */
+  --color-border-subtle: #e2ddd3;
+  --color-border-strong: #c9c2b6;
+  --color-border-gold: #c6a978;
+
+  /* Status */
+  --color-status-success: #1f5e43;
+  --color-status-warning: #9a6b22;
+  --color-status-danger: #8c2d2d;
+  --color-status-info: #1d4e7a;
+
+  /* Fonts */
+  --font-sans: var(--font-sans-ar), var(--font-sans-en), system-ui, sans-serif;
+  --font-serif: var(--font-serif-en), var(--font-serif-ar), Georgia, serif;
+
+  /* Shadows */
+  --shadow-card: 0 2px 12px -2px rgba(16, 27, 45, 0.06);
+  --shadow-editorial: 0 12px 32px -8px rgba(16, 27, 45, 0.1);
+  --shadow-elevated: 0 20px 48px -12px rgba(16, 27, 45, 0.16);
+
+  /* Border Radius */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1.25rem;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --brand-navy: #101b2d;
+  --brand-ivory: #f4f0e8;
+  --brand-gold: #c6a978;
+  --brand-white: #ffffff;
+  --brand-ink: #263342;
+  --brand-muted: #788391;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  body {
+    background-color: var(--brand-ivory);
+    color: var(--brand-ink);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  ::selection {
+    background-color: rgba(198, 169, 120, 0.28);
+    color: var(--brand-navy);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--brand-gold);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.editorial-container {
+  width: 100%;
+  max-width: 1360px;
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+}
+
+@media (min-width: 768px) {
+  .editorial-container {
+    padding-inline: 2.5rem;
+  }
 }
