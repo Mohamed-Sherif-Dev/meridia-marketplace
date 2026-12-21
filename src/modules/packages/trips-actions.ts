@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { CurrencyCode } from "@/lib/currency/config";
 import type { ServiceCategory } from "@/types/domain.types";
@@ -47,6 +48,30 @@ export interface UserTripRecord {
   estimatedTotalUsd: number;
 }
 
+async function ensureUserProfileExists(
+  userId: string,
+  email: string | undefined,
+  fullName: string | null
+): Promise<void> {
+  if (
+    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    !process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    !email
+  ) {
+    return;
+  }
+
+  const admin = createSupabaseAdminClient();
+  await admin.from("profiles").upsert(
+    {
+      id: userId,
+      email,
+      full_name: fullName ?? "",
+    },
+    { onConflict: "id", ignoreDuplicates: true }
+  );
+}
+
 export async function saveTripDraftAction(rawInput: SaveTripDraftInput): Promise<{
   ok: boolean;
   tripId?: string;
@@ -74,9 +99,15 @@ export async function saveTripDraftAction(rawInput: SaveTripDraftInput): Promise
     };
   }
 
+  const metaName =
+    typeof user.user_metadata?.full_name === "string"
+      ? user.user_metadata.full_name
+      : null;
+
+  await ensureUserProfileExists(user.id, user.email, metaName);
+
   const input = parsed.data;
 
-  // Lookup optional destination_id by slug
   const { data: destination } = await supabase
     .from("destinations")
     .select("id")
@@ -96,7 +127,10 @@ export async function saveTripDraftAction(rawInput: SaveTripDraftInput): Promise
     .single();
 
   if (tripError || !trip) {
-    return { ok: false, error: "Failed to save trip draft." };
+    return {
+      ok: false,
+      error: tripError?.message ?? "Failed to save trip draft.",
+    };
   }
 
   const itemRows = input.items.map((item, idx) => ({
@@ -115,7 +149,7 @@ export async function saveTripDraftAction(rawInput: SaveTripDraftInput): Promise
     .insert(itemRows);
 
   if (itemsError) {
-    return { ok: false, error: "Trip created, but failed to save items." };
+    return { ok: false, error: itemsError.message };
   }
 
   revalidatePath("/ar/account/trips");
