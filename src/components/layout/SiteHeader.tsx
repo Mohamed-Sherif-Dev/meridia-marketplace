@@ -199,7 +199,7 @@ export function SiteHeader({
 
             {sessionUser ? (
               <div className="flex items-center gap-2">
-                <Link href={`/${locale}/account/trips`}>
+                <Link href={`/${locale}/account`}>
                   <Button variant="gold" size="sm">
                     <User className="h-3.5 w-3.5" aria-hidden="true" />
                     <span className="max-w-[120px] truncate">{displayName}</span>
@@ -299,7 +299,7 @@ export function SiteHeader({
               {sessionUser ? (
                 <div className="ms-auto flex items-center gap-2">
                   <Link
-                    href={`/${locale}/account/trips`}
+                    href={`/${locale}/account`}
                     onClick={() => setMobileMenuOpen(false)}
                   >
                     <Button variant="gold" size="sm">
