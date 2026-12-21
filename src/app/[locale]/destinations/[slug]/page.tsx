@@ -52,7 +52,32 @@ export default async function DestinationDetailPage({
     .maybeSingle();
 
   if (error || !destination) {
-    notFound();
+    return (
+      <div className="editorial-container py-20">
+        <Card elevated className="mx-auto max-w-xl">
+          <CardContent className="space-y-4 p-8">
+            <Badge variant="navy">
+              {isArabic ? "تشخيص الوجهة" : "Destination Lookup"}
+            </Badge>
+            <h1 className="font-serif text-2xl font-medium text-brand-navy">
+              {isArabic
+                ? `تعذّر تحميل الوجهة: ${slug}`
+                : `Could not load destination: ${slug}`}
+            </h1>
+            <p className="rounded-md border border-border-subtle bg-brand-ivory p-3 font-mono text-xs text-brand-ink">
+              {error
+                ? `Supabase error: ${error.message}`
+                : `No active row found in public.destinations with slug = "${slug}"`}
+            </p>
+            <Link href={`/${locale}/destinations`} className="inline-block">
+              <Button variant="primary" size="sm">
+                {isArabic ? "العودة إلى الوجهات" : "Back to Destinations"}
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+    );
   }
 
   const translations = (destination.destination_translations ??
