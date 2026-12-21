@@ -27,7 +27,6 @@ interface TranslationRow {
   locale: string;
   name: string;
   tagline: string | null;
-  description: string | null;
 }
 
 export default async function DestinationDetailPage({
@@ -43,16 +42,16 @@ export default async function DestinationDetailPage({
   const DirectionalArrow = isArabic ? ArrowLeft : ArrowRight;
 
   const supabase = await createSupabaseServerClient();
-  const { data: destination } = await supabase
+  const { data: destination, error } = await supabase
     .from("destinations")
     .select(
-      "id, slug, country_code, hero_image_url, destination_translations(locale, name, tagline, description)"
+      "id, slug, country_code, hero_image_url, destination_translations(locale, name, tagline)"
     )
     .eq("slug", slug)
     .eq("is_active", true)
     .maybeSingle();
 
-  if (!destination) {
+  if (error || !destination) {
     notFound();
   }
 
@@ -63,7 +62,6 @@ export default async function DestinationDetailPage({
 
   const name = localized?.name ?? destination.slug;
   const tagline = localized?.tagline ?? "";
-  const description = localized?.description ?? tagline;
 
   const matchingStays = DEMO_PROPERTIES.filter(
     (p) => p.destinationSlug === destination.slug
@@ -122,13 +120,13 @@ export default async function DestinationDetailPage({
 
       {/* Body */}
       <div className="editorial-container space-y-14 py-14 md:py-20">
-        {description ? (
+        {tagline ? (
           <section className="max-w-3xl space-y-3">
             <h2 className="font-serif text-2xl font-medium text-brand-navy">
               {isArabic ? `عن ${name}` : `About ${name}`}
             </h2>
             <p className="text-base leading-relaxed text-brand-ink">
-              {description}
+              {tagline}
             </p>
           </section>
         ) : null}
