@@ -1,12 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Globe, Menu, User, X } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { Globe, LogOut, Menu, User, X } from "lucide-react";
 import { MeridiaLogo } from "@/components/brand/MeridiaLoago";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
+import {
+  createSupabaseBrowserClient,
+  isSupabaseConfigured,
+} from "@/lib/supabase/client";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import {
@@ -22,6 +26,11 @@ interface SiteHeaderProps {
   onCurrencyChange?: (currency: CurrencyCode) => void;
 }
 
+interface SessionUser {
+  email: string;
+  fullName: string | null;
+}
+
 export function SiteHeader({
   locale,
   dictionary,
@@ -29,14 +38,72 @@ export function SiteHeader({
   onCurrencyChange,
 }: SiteHeaderProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [currency, setCurrency] = useState<CurrencyCode>(selectedCurrency);
+  const [sessionUser, setSessionUser] = useState<SessionUser | null>(null);
 
-  const alternateLocale: Locale = locale === "ar" ? "en" : "ar";
+  const isArabic = locale === "ar";
+  const alternateLocale: Locale = isArabic ? "en" : "ar";
 
   const switchLocaleHref = pathname
     ? pathname.replace(new RegExp(`^/${locale}(?=/|$)`), `/${alternateLocale}`)
     : `/${alternateLocale}`;
+
+  useEffect(() => {
+    if (!isSupabaseConfigured()) return;
+
+    const supabase = createSupabaseBrowserClient();
+    let mounted = true;
+
+    async function loadUser() {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!mounted) return;
+      if (user?.email) {
+        const metaName =
+          typeof user.user_metadata?.full_name === "string"
+            ? user.user_metadata.full_name
+            : null;
+        setSessionUser({ email: user.email, fullName: metaName });
+      } else {
+        setSessionUser(null);
+      }
+    }
+
+    void loadUser();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      const user = session?.user;
+      if (user?.email) {
+        const metaName =
+          typeof user.user_metadata?.full_name === "string"
+            ? user.user_metadata.full_name
+            : null;
+        setSessionUser({ email: user.email, fullName: metaName });
+      } else {
+        setSessionUser(null);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  async function handleSignOut() {
+    if (!isSupabaseConfigured()) return;
+    const supabase = createSupabaseBrowserClient();
+    await supabase.auth.signOut();
+    setSessionUser(null);
+    setMobileMenuOpen(false);
+    router.push(`/${locale}`);
+    router.refresh();
+  }
 
   const navItems = [
     { label: dictionary.nav.hotels, href: `/${locale}/hotels` },
@@ -52,6 +119,10 @@ export function SiteHeader({
     setCurrency(nextCurrency);
     onCurrencyChange?.(nextCurrency);
   }
+
+  const displayName = sessionUser
+    ? sessionUser.fullName?.trim() || sessionUser.email.split("@")[0] || sessionUser.email
+    : "";
 
   return (
     <header className="sticky top-0 z-50 border-b border-border-subtle/80 bg-brand-navy text-brand-white">
@@ -95,7 +166,6 @@ export function SiteHeader({
 
           {/* Desktop Controls */}
           <div className="hidden items-center gap-3 lg:flex">
-            {/* Currency Selector */}
             <label className="sr-only" htmlFor="header-currency-select">
               Currency
             </label>
@@ -112,7 +182,6 @@ export function SiteHeader({
               ))}
             </select>
 
-            {/* Language Switcher */}
             <Link
               href={switchLocaleHref}
               className="inline-flex h-9 items-center gap-1.5 rounded-sm border border-brand-white/20 px-3 text-xs font-medium text-brand-white transition-colors hover:border-brand-gold hover:text-brand-gold"
@@ -128,12 +197,32 @@ export function SiteHeader({
               {dictionary.nav.partnerPortal}
             </Link>
 
-            <Link href={`/${locale}/login`}>
-              <Button variant="gold" size="sm">
-                <User className="h-3.5 w-3.5" aria-hidden="true" />
-                {dictionary.nav.signIn}
-              </Button>
-            </Link>
+            {sessionUser ? (
+              <div className="flex items-center gap-2">
+                <Link href={`/${locale}/account/trips`}>
+                  <Button variant="gold" size="sm">
+                    <User className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="max-w-[120px] truncate">{displayName}</span>
+                  </Button>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  aria-label={isArabic ? "تسجيل الخروج" : "Sign out"}
+                  title={isArabic ? "تسجيل الخروج" : "Sign out"}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-sm border border-brand-white/20 text-brand-white/85 transition-colors hover:border-brand-gold hover:text-brand-gold"
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            ) : (
+              <Link href={`/${locale}/login`}>
+                <Button variant="gold" size="sm">
+                  <User className="h-3.5 w-3.5" aria-hidden="true" />
+                  {dictionary.nav.signIn}
+                </Button>
+              </Link>
+            )}
           </div>
 
           {/* Mobile Menu Toggle */}
@@ -207,16 +296,38 @@ export function SiteHeader({
                 <span>{alternateLocale === "ar" ? "العربية" : "English"}</span>
               </Link>
 
-              <Link
-                href={`/${locale}/login`}
-                onClick={() => setMobileMenuOpen(false)}
-                className="ms-auto"
-              >
-                <Button variant="gold" size="sm">
-                  <User className="h-3.5 w-3.5" aria-hidden="true" />
-                  {dictionary.nav.signIn}
-                </Button>
-              </Link>
+              {sessionUser ? (
+                <div className="ms-auto flex items-center gap-2">
+                  <Link
+                    href={`/${locale}/account/trips`}
+                    onClick={() => setMobileMenuOpen(false)}
+                  >
+                    <Button variant="gold" size="sm">
+                      <User className="h-3.5 w-3.5" aria-hidden="true" />
+                      {displayName}
+                    </Button>
+                  </Link>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void handleSignOut()}
+                    className="border-brand-white/20 bg-transparent text-brand-white"
+                  >
+                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Button>
+                </div>
+              ) : (
+                <Link
+                  href={`/${locale}/login`}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="ms-auto"
+                >
+                  <Button variant="gold" size="sm">
+                    <User className="h-3.5 w-3.5" aria-hidden="true" />
+                    {dictionary.nav.signIn}
+                  </Button>
+                </Link>
+              )}
             </div>
           </div>
         </div>
